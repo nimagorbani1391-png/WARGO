@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import GameFrame from "../GameFrame";
-import GameStartOverlay from "../GameStartOverlay";
 
 const BEST_KEY = "wargo:aa-best";
 const WIDTH = 360;
-const HEIGHT = 560;
+const HEIGHT = 640;
 const CENTER_X = WIDTH / 2;
-const CENTER_Y = 190;
-const RADIUS = 76;
-const PIN_TRAVEL = HEIGHT - 34 - (CENTER_Y + RADIUS);
-const PIN_SPEED = 680;
+const CENTER_Y = 220;
+const RADIUS = 48;
+const PIN_HEAD_RADIUS = 5;
+const PIN_LENGTH = 34;
+const PIN_START_Y = HEIGHT - 92;
+const PIN_TARGET_Y = CENTER_Y + RADIUS + PIN_LENGTH;
+const PIN_TRAVEL = PIN_START_Y - PIN_TARGET_Y;
+const PIN_SPEED = 900;
 const FIXED_STEP = 1 / 120;
-const COLLISION_ANGLE = 0.14;
+const COLLISION_ANGLE = 0.205;
 
 type Engine = {
   angle: number;
@@ -19,9 +22,9 @@ type Engine = {
   speed: number;
   pins: number[];
   flying: number | null;
+  remaining: number;
   score: number;
   level: number;
-  goal: number;
   lastTime: number;
   accumulator: number;
   over: boolean;
@@ -36,16 +39,32 @@ function readBest() {
   }
 }
 
-function makeEngine(): Engine {
+function levelPinCount(level: number) {
+  return Math.min(2 + Math.floor((level - 1) / 2), 14);
+}
+
+function levelShotCount(level: number) {
+  return Math.min(5 + Math.floor((level - 1) / 3), 16);
+}
+
+function makeEngine(level = 1, score = 0): Engine {
+  const count = levelPinCount(level);
+  const offset = ((level * 37) % 360) * Math.PI / 180;
+  const pins = Array.from({ length: count }, (_, index) => {
+    const spacing = Math.PI * 2 / count;
+    const stagger = index % 2 === 0 ? 0 : Math.min(0.12, spacing * 0.12);
+    return (offset + index * spacing + stagger) % (Math.PI * 2);
+  });
+
   return {
     angle: 0,
-    direction: 1,
-    speed: 1.05,
-    pins: [],
+    direction: level % 2 === 0 ? -1 : 1,
+    speed: Math.min(1.45 + (level - 1) * 0.055, 4.25),
+    pins,
     flying: null,
-    score: 0,
-    level: 1,
-    goal: 8,
+    remaining: levelShotCount(level),
+    score,
+    level,
     lastTime: 0,
     accumulator: 0,
     over: false,
@@ -62,130 +81,96 @@ function angleDistance(a: number, b: number) {
   return Math.min(difference, Math.PI * 2 - difference);
 }
 
-function drawPin(ctx: CanvasRenderingContext2D, y: number, attached = false) {
+function drawPin(ctx: CanvasRenderingContext2D, angle: number) {
   ctx.save();
-  ctx.translate(0, y);
-  ctx.fillStyle = "#f5f4ff";
-  ctx.strokeStyle = "#c8c5dc";
-  ctx.lineWidth = 1.2;
+  ctx.rotate(angle);
+  ctx.strokeStyle = "#fff";
+  ctx.fillStyle = "#fff";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.roundRect(-3.2, -48, 6.4, 43, 3);
-  ctx.fill();
+  ctx.moveTo(0, RADIUS - 1);
+  ctx.lineTo(0, RADIUS + PIN_LENGTH);
   ctx.stroke();
-  ctx.fillStyle = "#b9a2ff";
   ctx.beginPath();
-  ctx.arc(0, attached ? -53 : -48, 5.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(-1.5, attached ? -55 : -50, 1.5, 0, Math.PI * 2);
+  ctx.arc(0, RADIUS + PIN_LENGTH, PIN_HEAD_RADIUS, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
 function drawScene(ctx: CanvasRenderingContext2D, engine: Engine) {
-  const background = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  background.addColorStop(0, "#17152b");
-  background.addColorStop(0.55, "#0d1020");
-  background.addColorStop(1, "#080b16");
-  ctx.fillStyle = background;
+  ctx.fillStyle = "#111";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-  const glow = ctx.createRadialGradient(CENTER_X, CENTER_Y, 12, CENTER_X, CENTER_Y, 205);
-  glow.addColorStop(0, "rgba(145, 111, 255, .18)");
-  glow.addColorStop(1, "rgba(145, 111, 255, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-  for (let i = 0; i < 30; i += 1) {
-    const x = (i * 97 + 19) % WIDTH;
-    const y = (i * 139 + 31) % HEIGHT;
-    ctx.fillStyle = i % 3 === 0 ? "rgba(199,181,255,.38)" : "rgba(255,255,255,.16)";
-    ctx.fillRect(x, y, 1.5, 1.5);
-  }
 
   ctx.save();
   ctx.translate(CENTER_X, CENTER_Y);
   ctx.rotate(engine.angle);
 
-  ctx.shadowColor = "rgba(160, 126, 255, .45)";
-  ctx.shadowBlur = 25;
-  const disk = ctx.createRadialGradient(-24, -28, 5, 0, 0, RADIUS);
-  disk.addColorStop(0, "#a88aff");
-  disk.addColorStop(0.58, "#7655d4");
-  disk.addColorStop(1, "#45327f");
-  ctx.fillStyle = disk;
+  ctx.fillStyle = "#fff";
   ctx.beginPath();
   ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
   ctx.fill();
-  ctx.shadowBlur = 0;
 
-  ctx.strokeStyle = "rgba(255,255,255,.24)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, RADIUS - 8, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = "#fff";
-  ctx.font = "800 34px Vazirmatn, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("W", 0, 1);
-
-  engine.pins.forEach((pin) => {
-    ctx.save();
-    ctx.rotate(pin);
-    drawPin(ctx, -RADIUS + 3, true);
-    ctx.restore();
-  });
+  engine.pins.forEach((pin) => drawPin(ctx, pin));
   ctx.restore();
 
+  ctx.fillStyle = "#111";
+  ctx.font = "bold 27px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(engine.level), CENTER_X, CENTER_Y);
+
   if (engine.flying !== null) {
-    const y = HEIGHT - 34 - engine.flying;
-    ctx.save();
-    ctx.translate(CENTER_X, y);
-    ctx.fillStyle = "#f5f4ff";
-    ctx.strokeStyle = "#c8c5dc";
-    ctx.lineWidth = 1.2;
+    const headY = PIN_START_Y - engine.flying;
+    ctx.strokeStyle = "#fff";
+    ctx.fillStyle = "#fff";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.roundRect(-3.2, 0, 6.4, 43, 3);
-    ctx.fill();
+    ctx.moveTo(CENTER_X, headY + 7);
+    ctx.lineTo(CENTER_X, headY + PIN_LENGTH);
     ctx.stroke();
-    ctx.fillStyle = "#b9a2ff";
     ctx.beginPath();
-    ctx.arc(0, 48, 5.5, 0, Math.PI * 2);
+    ctx.arc(CENTER_X, headY, PIN_HEAD_RADIUS, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
   }
 
-  ctx.fillStyle = "rgba(255,255,255,.5)";
-  ctx.font = "600 11px Vazirmatn, sans-serif";
+  const queueDots = Math.min(engine.remaining, 16);
+  const dotGap = 15;
+  const queueWidth = Math.max(0, (queueDots - 1) * dotGap);
+  ctx.fillStyle = "#fff";
+  for (let index = 0; index < queueDots; index += 1) {
+    ctx.beginPath();
+    ctx.arc(CENTER_X - queueWidth / 2 + index * dotGap, HEIGHT - 34, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "rgba(255,255,255,.72)";
+  ctx.font = "12px Arial, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("برای پرتاب، صفحه را لمس کن", CENTER_X, HEIGHT - 12);
+  ctx.fillText("SCORE  " + engine.score, CENTER_X, 34);
 }
 
 export default function AA({ onExit }: { onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine>(makeEngine());
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(true);
+  const [level, setLevel] = useState(1);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(readBest);
-  const [level, setLevel] = useState(1);
-  const [goal, setGoal] = useState(8);
   const [ended, setEnded] = useState(false);
 
-  const start = useCallback(() => {
+  const restart = useCallback(() => {
     engineRef.current = makeEngine();
-    setScore(0);
     setLevel(1);
-    setGoal(8);
+    setScore(0);
     setEnded(false);
     setRunning(true);
   }, []);
 
   const launch = useCallback(() => {
     const engine = engineRef.current;
-    if (!running || engine.over || engine.flying !== null) return;
+    if (!running || engine.over || engine.flying !== null || engine.remaining <= 0) return;
     engine.flying = 0;
   }, [running]);
 
@@ -201,6 +186,7 @@ export default function AA({ onExit }: { onExit: () => void }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     let raf = 0;
+
     const finish = () => {
       const engine = engineRef.current;
       engine.over = true;
@@ -210,15 +196,13 @@ export default function AA({ onExit }: { onExit: () => void }) {
     };
 
     const update = (engine: Engine, dt: number) => {
-      // Classic aa-style wheel: steady rotation during a round.
-      // Direction and speed change only when the next level begins.
       engine.angle = normalize(engine.angle + engine.speed * engine.direction * dt);
-
       if (engine.flying === null) return;
+
       engine.flying += PIN_SPEED * dt;
       if (engine.flying < PIN_TRAVEL) return;
 
-      const impact = normalize(Math.PI - engine.angle);
+      const impact = normalize(-Math.PI / 2 - engine.angle);
       if (engine.pins.some((pin) => angleDistance(pin, impact) < COLLISION_ANGLE)) {
         finish();
         return;
@@ -226,26 +210,23 @@ export default function AA({ onExit }: { onExit: () => void }) {
 
       engine.pins.push(impact);
       engine.flying = null;
+      engine.remaining -= 1;
       engine.score += 1;
+      setScore(engine.score);
 
       if (engine.score > readBest()) {
         try {
           localStorage.setItem(BEST_KEY, String(engine.score));
         } catch {
-          // The game remains playable when local storage is unavailable.
+          // Keep the game playable if local storage is unavailable.
         }
         setBest(engine.score);
       }
-      setScore(engine.score);
 
-      if (engine.pins.length >= engine.goal) {
-        engine.level += 1;
-        engine.goal = Math.min(20, 8 + (engine.level - 1) * 2);
-        engine.pins = [];
-        engine.direction = engine.direction === 1 ? -1 : 1;
-        engine.speed = Math.min(1.15 + (engine.level - 1) * 0.13, 2.65);
-        setLevel(engine.level);
-        setGoal(engine.goal);
+      if (engine.remaining === 0) {
+        const nextLevel = engine.level + 1;
+        engineRef.current = makeEngine(nextLevel, engine.score);
+        setLevel(nextLevel);
       }
     };
 
@@ -261,8 +242,8 @@ export default function AA({ onExit }: { onExit: () => void }) {
         engine.accumulator -= FIXED_STEP;
       }
 
-      drawScene(ctx, engine);
-      if (!engine.over) raf = requestAnimationFrame(frame);
+      drawScene(ctx, engineRef.current);
+      if (!engineRef.current.over) raf = requestAnimationFrame(frame);
     };
 
     engineRef.current.lastTime = 0;
@@ -283,39 +264,32 @@ export default function AA({ onExit }: { onExit: () => void }) {
     return () => window.removeEventListener("keydown", handleKey);
   }, [running, launch]);
 
-  const progress = goal > 0 ? Math.min(100, (score - (8 * (level - 1) + (level - 1) * (level - 2))) / goal * 100) : 0;
-
   return (
     <GameFrame title="پرتاب میخ" onExit={onExit}>
       <div className="aa-game">
-        <div className="aa-stats">
-          <div><span>امتیاز</span><strong>{score}</strong></div>
-          <div><span>مرحله</span><strong>{level}</strong></div>
-          <div><span>رکورد</span><strong>{best}</strong></div>
-        </div>
-        <div className="aa-progress" aria-label={`پیشرفت مرحله ${level}`}>
-          <div><span style={{ width: `${progress}%` }} /></div>
-          <small>{engineRef.current.pins.length} از {goal} سوزن</small>
-        </div>
+        <div className="aa-level">مرحله {level}</div>
         <div
           className="aa-stage"
           onPointerDown={(event) => { event.preventDefault(); launch(); }}
-          onKeyDown={(event) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); launch(); } }}
+          onKeyDown={(event) => {
+            if (event.key === " " || event.key === "Enter") {
+              event.preventDefault();
+              launch();
+            }
+          }}
           role="button"
           tabIndex={0}
-          aria-label="برای پرتاب سوزن لمس کن"
+          aria-label="برای پرتاب میخ لمس کن"
         >
           <canvas ref={canvasRef} className="aa-canvas" aria-label="دایره چرخان و میخ‌های بازی پرتاب میخ" />
-          <GameStartOverlay
-            visible={!running}
-            title={ended ? "برخورد کردی!" : "آماده‌ای؟"}
-            description={ended ? `امتیازت ${score} شد. برای ثبت رکورد بهتر دوباره تلاش کن.` : "سوزن‌ها را یکی‌یکی به دایره وصل کن؛ مراقب برخورد با سوزن‌های قبلی باش."}
-            buttonLabel={ended ? "تلاش دوباره" : "شروع بازی"}
-            onStart={start}
-            className="aa-start-overlay"
-          />
+          {ended && (
+            <div className="aa-game-over">
+              <strong>GAME OVER</strong>
+              <span>امتیاز: {score}</span>
+              <button type="button" onClick={restart}>دوباره بازی کن</button>
+            </div>
+          )}
         </div>
-        <p className="aa-help">با هر لمس یک سوزن پرتاب می‌شود. به سوزن‌های قبلی برخورد نکن.</p>
       </div>
     </GameFrame>
   );
