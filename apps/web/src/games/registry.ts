@@ -17,6 +17,7 @@ export const gameRegistry: readonly GameDefinition[] = [
   { id: "memory-match", title: "بازی حافظه", description: "جفت کارت‌ها را پیدا کن؛ هر مرحله با چیدمان تصادفی تازه.", category: "puzzle", cover: "/WARGO/games/memory-match.svg", load: () => import("./memory-match/Game") },
   { id: "color-memory", title: "حافظه رنگی", description: "ترتیب نورها را به خاطر بسپار و تکرار کن.", category: "puzzle", cover: "/WARGO/games/color-memory.svg", load: () => import("./color-memory/Game") },
   { id: "knife-hit", title: "چاقو به هدف", description: "چاقوها را با دقت به هدف چرخان پرتاب کن.", category: "arcade", cover: "/WARGO/games/knife-hit.svg", load: () => import("./knife-hit/Game") },
+  { id: "aa", title: "aa", description: "سوزن‌ها را به دایره چرخان وصل کن و مراقب برخوردها باش.", category: "arcade", cover: "/WARGO/games/aa.svg", load: () => import("./aa/Game") },
   { id: "whack-a-mole", title: "موش‌گیر", description: "در ۳۰ ثانیه موش‌های بیشتری را شکار کن.", category: "arcade", cover: "/WARGO/games/whack-a-mole.svg", load: () => import("./whack-a-mole/Game") },
   { id: "fruit-slice", title: "Fruit Slice", description: "میوه‌ها را با کشیدن انگشت برش بزن و از بمب‌ها دوری کن.", category: "arcade", cover: "/WARGO/games/fruit-slice.svg", load: () => import("./fruit-slice/Game") },
 
