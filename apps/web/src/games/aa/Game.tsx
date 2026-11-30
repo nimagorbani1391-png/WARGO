@@ -17,7 +17,6 @@ type Engine = {
   angle: number;
   direction: 1 | -1;
   speed: number;
-  directionTimer: number;
   pins: number[];
   flying: number | null;
   score: number;
@@ -42,7 +41,6 @@ function makeEngine(): Engine {
     angle: 0,
     direction: 1,
     speed: 1.05,
-    directionTimer: 1.4,
     pins: [],
     flying: null,
     score: 0,
@@ -212,12 +210,8 @@ export default function AA({ onExit }: { onExit: () => void }) {
     };
 
     const update = (engine: Engine, dt: number) => {
-      engine.directionTimer -= dt;
-      if (engine.directionTimer <= 0) {
-        engine.direction = engine.direction === 1 ? -1 : 1;
-        engine.directionTimer = 0.75 + Math.random() * 1.15;
-        engine.speed = 0.95 + Math.min(engine.level - 1, 12) * 0.075 + Math.random() * 0.25;
-      }
+      // Classic aa-style wheel: steady rotation during a round.
+      // Direction and speed change only when the next level begins.
       engine.angle = normalize(engine.angle + engine.speed * engine.direction * dt);
 
       if (engine.flying === null) return;
@@ -248,7 +242,8 @@ export default function AA({ onExit }: { onExit: () => void }) {
         engine.level += 1;
         engine.goal = Math.min(20, 8 + (engine.level - 1) * 2);
         engine.pins = [];
-        engine.speed += 0.16;
+        engine.direction = engine.direction === 1 ? -1 : 1;
+        engine.speed = Math.min(1.15 + (engine.level - 1) * 0.13, 2.65);
         setLevel(engine.level);
         setGoal(engine.goal);
       }
