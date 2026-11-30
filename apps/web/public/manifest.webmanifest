@@ -12,7 +12,7 @@
   "theme_color": "#10131d",
   "icons": [
     {
-      "src": "./wargo-offline.svg",
+      "src": "./wargo-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
