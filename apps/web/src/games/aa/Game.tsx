@@ -132,7 +132,7 @@ function drawScene(ctx: CanvasRenderingContext2D, engine: Engine) {
   ctx.font = "800 34px Vazirmatn, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("aa", 0, 1);
+  ctx.fillText("W", 0, 1);
 
   engine.pins.forEach((pin) => {
     ctx.save();
@@ -291,7 +291,7 @@ export default function AA({ onExit }: { onExit: () => void }) {
   const progress = goal > 0 ? Math.min(100, (score - (8 * (level - 1) + (level - 1) * (level - 2))) / goal * 100) : 0;
 
   return (
-    <GameFrame title="aa" onExit={onExit}>
+    <GameFrame title="پرتاب میخ" onExit={onExit}>
       <div className="aa-game">
         <div className="aa-stats">
           <div><span>امتیاز</span><strong>{score}</strong></div>
@@ -310,7 +310,7 @@ export default function AA({ onExit }: { onExit: () => void }) {
           tabIndex={0}
           aria-label="برای پرتاب سوزن لمس کن"
         >
-          <canvas ref={canvasRef} className="aa-canvas" aria-label="دایره چرخان و سوزن‌های بازی aa" />
+          <canvas ref={canvasRef} className="aa-canvas" aria-label="دایره چرخان و میخ‌های بازی پرتاب میخ" />
           <GameStartOverlay
             visible={!running}
             title={ended ? "برخورد کردی!" : "آماده‌ای؟"}
