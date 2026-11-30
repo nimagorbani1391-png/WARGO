@@ -157,7 +157,6 @@ export default function AA({ onExit }: { onExit: () => void }) {
   const [running, setRunning] = useState(true);
   const [level, setLevel] = useState(1);
   const [score, setScore] = useState(0);
-  const [best, setBest] = useState(readBest);
   const [ended, setEnded] = useState(false);
 
   const restart = useCallback(() => {
@@ -220,7 +219,6 @@ export default function AA({ onExit }: { onExit: () => void }) {
         } catch {
           // Keep the game playable if local storage is unavailable.
         }
-        setBest(engine.score);
       }
 
       if (engine.remaining === 0) {
