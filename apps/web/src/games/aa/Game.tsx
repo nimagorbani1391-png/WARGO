@@ -238,8 +238,9 @@ export default function AA({ onExit }: { onExit: () => void }) {
       engine.accumulator = Math.min(engine.accumulator + elapsed, 0.12);
 
       while (engineRef.current.accumulator >= FIXED_STEP && !engineRef.current.over) {
-        update(engineRef.current, FIXED_STEP);
-        engineRef.current.accumulator -= FIXED_STEP;
+        const activeEngine = engineRef.current;
+        activeEngine.accumulator -= FIXED_STEP;
+        update(activeEngine, FIXED_STEP);
       }
 
       drawScene(ctx, engineRef.current);
